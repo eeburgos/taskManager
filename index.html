@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Routines &amp; Recurring Tasks Dashboard</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          boxShadow: {
+            soft: '0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.06)',
+            card: '0 4px 16px -4px rgb(15 23 42 / 0.06), 0 1px 2px 0 rgb(15 23 42 / 0.04)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html { font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif; }
+    * { box-sizing: border-box; }
+    .task-check {
+      transition: background-color 160ms ease, border-color 160ms ease, transform 120ms ease;
+    }
+    .task-check:active { transform: scale(0.92); }
+    .task-row {
+      transition: background-color 150ms ease, border-color 150ms ease, opacity 180ms ease;
+    }
+    .modal-backdrop {
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in { animation: fadeSlideUp 180ms ease-out forwards; }
+    /* Hide scrollbar on filter chip strip */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-20">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 flex items-center justify-center shadow-soft shrink-0">
+            <i data-lucide="repeat" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
+              Routines &amp; Recurring Tasks
+            </h1>
+            <p id="header-date" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+              Pacific Time &middot; Synced snapshot
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+        <button id="theme-toggle" type="button" aria-label="Toggle light or dark mode"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shadow-soft shrink-0">
+          <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+        </button>
+
+        <button id="reset-cycle-btn" type="button"
+          class="inline-flex items-center gap-1.5 px-3 h-9 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shadow-soft whitespace-nowrap">
+          <i data-lucide="rotate-ccw" class="w-4 h-4 text-slate-500 dark:text-slate-400"></i>
+          <span>Reset cycle</span>
+        </button>
+
+        <button id="add-task-btn" type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-sm font-semibold hover:bg-slate-800 dark:hover:bg-slate-100 transition-colors shadow-soft whitespace-nowrap">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Add routine</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Local-only notice -->
+    <div class="mb-6 flex items-start sm:items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">
+      <i data-lucide="hard-drive" class="w-4 h-4 shrink-0 text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-0"></i>
+      <p class="leading-relaxed">
+        Pre-populated from your Google Tasks &amp; active Gemini Schedules. Edits and check-offs save <strong class="font-semibold text-slate-800 dark:text-slate-200">locally in your browser</strong> and don&rsquo;t automatically sync back unless updated in chat.
+      </p>
+      <button id="restore-defaults-btn" type="button" class="ml-auto shrink-0 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white underline underline-offset-2 whitespace-nowrap hidden sm:inline">
+        Restore snapshot
+      </button>
+    </div>
+
+    <!-- Summary KPI Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6" aria-label="Routine overview">
+      <div class="col-span-2 lg:col-span-1 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 shadow-soft">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Cycle progress</span>
+          <span id="kpi-percent" class="text-xs font-bold text-slate-900 dark:text-white">0%</span>
+        </div>
+        <div class="flex items-baseline gap-1.5 mb-2.5">
+          <span id="kpi-done-count" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">0</span>
+          <span id="kpi-total-sub" class="text-sm text-slate-500 dark:text-slate-400">/ 0 done</span>
+        </div>
+        <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+          <div id="kpi-progress-bar" class="h-full bg-emerald-500 dark:bg-emerald-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 shadow-soft flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Due today / soon</span>
+          <span class="w-6 h-6 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+            <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+          </span>
+        </div>
+        <div>
+          <span id="kpi-due-soon" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">0</span>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">within next 7 days</p>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 shadow-soft flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Pending</span>
+          <span class="w-6 h-6 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+            <i data-lucide="circle-dashed" class="w-3.5 h-3.5"></i>
+          </span>
+        </div>
+        <div>
+          <span id="kpi-pending" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">0</span>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">remaining this cycle</p>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 shadow-soft flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Active streaks</span>
+          <span class="w-6 h-6 rounded-lg bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 flex items-center justify-center">
+            <i data-lucide="flame" class="w-3.5 h-3.5"></i>
+          </span>
+        </div>
+        <div>
+          <span id="kpi-streak-total" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">0</span>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">total check-offs</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Controls: Search, Status Tabs, Sort & Category Pills -->
+    <section class="mb-6 space-y-3" aria-label="Filters and search">
+      <div class="flex flex-col sm:flex-row gap-2.5 sm:items-center">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="search-input" type="search" placeholder="Search routines, bills, notes, or days..."
+            class="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-slate-100/20 focus:border-slate-400 dark:focus:border-slate-600 transition-all shadow-soft" />
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- Status segmented control -->
+          <div id="status-filter" role="tablist" aria-label="Filter by status"
+            class="inline-flex p-1 rounded-xl bg-slate-200/70 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shrink-0">
+            <button type="button" data-status="all" class="status-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm">
+              All
+            </button>
+            <button type="button" data-status="pending" class="status-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+              Pending
+            </button>
+            <button type="button" data-status="done" class="status-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+              Done
+            </button>
+          </div>
+
+          <select id="sort-select" aria-label="Sort routines"
+            class="h-10 pl-3 pr-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-slate-100/20 shadow-soft shrink-0">
+            <option value="category" selected>Grouped</option>
+            <option value="due">Next due</option>
+            <option value="title">A&ndash;Z</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Category pills -->
+      <div id="category-filters" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" role="group" aria-label="Filter by category">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- Routines Container -->
+    <main id="tasks-container" class="space-y-6" aria-live="polite">
+      <!-- Populated by JS -->
+    </main>
+
+    <!-- Mobile restore snapshot link -->
+    <div class="mt-8 text-center sm:hidden">
+      <button id="restore-defaults-mobile-btn" type="button" class="text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white underline underline-offset-2">
+        Restore original synced snapshot
+      </button>
+    </div>
+  </div>
+
+  <!-- Add / Edit Modal -->
+  <div id="task-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop bg-slate-950/40 dark:bg-slate-950/70" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl overflow-hidden animate-in max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200/80 dark:border-slate-800">
+        <h2 id="modal-title" class="text-base font-semibold text-slate-900 dark:text-white">Add routine</h2>
+        <button id="modal-close-btn" type="button" aria-label="Close modal"
+          class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="task-form" class="p-5 space-y-4 overflow-y-auto">
+        <input type="hidden" id="field-id" />
+
+        <div>
+          <label for="field-title" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Title *</label>
+          <input id="field-title" type="text" required maxlength="120" placeholder="e.g., Water plants, Pay phone bill"
+            class="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-slate-100/20" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="field-category" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Category</label>
+            <select id="field-category"
+              class="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-slate-100/20">
+              <option value="Household">Household</option>
+              <option value="Bills">Bills</option>
+              <option value="Automated Schedules">Automated Schedules</option>
+              <option value="Trial Reminders">Trial Reminders</option>
+              <option value="Personal">Personal</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="field-cadence" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Cadence</label>
+            <select id="field-cadence"
+              class="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-slate-100/20">
+              <option value="daily">Daily</option>
+              <option value="weekly" selected>Weekly</option>
+              <option value="biweekly">Biweekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="bimonthly">Bimonthly (every 2 mo)</option>
+              <option value="one-off">One-off reminder</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Conditional Schedule Fields -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div id="wrap-dow">
+            <label for="field-dow" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Day of week</label>
+            <select id="field-dow"
+              class="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-slate-100/20">
+              <option value="0">Sunday</option>
+              <option value="1">Monday</option>
+              <option value="2">Tuesday</option>
+              <option value="3">Wednesday</option>
+              <option value="4">Thursday</option>
+              <option value="5">Friday</option>
+              <option value="6">Saturday</option>
+            </select>
+          </div>
+
+          <div id="wrap-dom" class="hidden">
+            <label for="field-dom" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Day of month (1&ndash;31)</label>
+            <input id="field-dom" type="number" min="1" max="31" value="1"
+              class="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-slate-100/20" />
+          </div>
+
+          <div id="wrap-date" class="hidden">
+            <label for="field-date" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Target date</label>
+            <input id="field-date" type="date"
+              class="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-slate-100/20" />
+          </div>
+
+          <div>
+            <label for="field-time" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Primary time <span class="font-normal text-slate-400">(optional)</span></label>
+            <input id="field-time" type="time"
+              class="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-slate-100/20" />
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+          <p class="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+            <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-slate-400"></i>
+            Backup reminder <span class="font-normal text-slate-400">(optional)</span>
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <select id="field-backup-dow"
+              class="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-slate-100/20">
+              <option value="">No backup day</option>
+              <option value="0">Sunday</option>
+              <option value="1">Monday</option>
+              <option value="2">Tuesday</option>
+              <option value="3">Wednesday</option>
+              <option value="4">Thursday</option>
+              <option value="5">Friday</option>
+              <option value="6">Saturday</option>
+            </select>
+            <input id="field-backup-time" type="time"
+              class="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-slate-100/20" />
+          </div>
+        </div>
+
+        <div>
+          <label for="field-notes" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Notes / Amount <span class="font-normal text-slate-400">(optional)</span></label>
+          <textarea id="field-notes" rows="2" maxlength="400" placeholder="e.g., AutoPay enabled, $684.64, or delivery details"
+            class="w-full p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-slate-100/20 resize-none"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-200/80 dark:border-slate-800">
+          <button id="modal-cancel-btn" type="button"
+            class="px-4 h-9 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+            Cancel
+          </button>
+          <button type="submit" id="modal-save-btn"
+            class="px-4 h-9 rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-sm font-semibold hover:bg-slate-800 dark:hover:bg-slate-100 transition-colors">
+            Save routine
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirm Action Modal (replaces confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop bg-slate-950/40 dark:bg-slate-950/70" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl p-5 animate-in">
+      <div class="flex items-start gap-3 mb-4">
+        <div id="confirm-icon-wrap" class="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+          <i id="confirm-icon" data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="text-sm font-semibold text-slate-900 dark:text-white">Confirm action</h3>
+          <p id="confirm-message" class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button id="confirm-cancel-btn" type="button"
+          class="px-3.5 h-8 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          Cancel
+        </button>
+        <button id="confirm-ok-btn" type="button"
+          class="px-3.5 h-8 rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-xs font-semibold hover:bg-slate-800 dark:hover:bg-slate-100 transition-colors">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 text-xs font-medium shadow-lg">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 dark:text-emerald-600 shrink-0"></i>
+    <span id="toast-text">Saved</span>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'routines_dashboard_state_v1';
+      const THEME_KEY = 'routines_dashboard_theme_v1';
+      const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const DAY_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+      const CATEGORY_META = {
+        'Household': {
+          icon: 'home',
+          order: 1,
+          badge: 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60',
+          dot: 'bg-emerald-500',
+          bar: 'bg-emerald-500 dark:bg-emerald-400',
+        },
+        'Bills': {
+          icon: 'receipt',
+          order: 2,
+          badge: 'bg-blue-50 text-blue-700 border-blue-200/80 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/60',
+          dot: 'bg-blue-500',
+          bar: 'bg-blue-500 dark:bg-blue-400',
+        },
+        'Automated Schedules': {
+          icon: 'sparkles',
+          order: 3,
+          badge: 'bg-violet-50 text-violet-700 border-violet-200/80 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-800/60',
+          dot: 'bg-violet-500',
+          bar: 'bg-violet-500 dark:bg-violet-400',
+        },
+        'Trial Reminders': {
+          icon: 'credit-card',
+          order: 4,
+          badge: 'bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60',
+          dot: 'bg-amber-500',
+          bar: 'bg-amber-500 dark:bg-amber-400',
+        },
+        'Personal': {
+          icon: 'user',
+          order: 5,
+          badge: 'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/60',
+          dot: 'bg-rose-500',
+          bar: 'bg-rose-500 dark:bg-rose-400',
+        }
+      };
+
+      const DEFAULT_TASKS = [
+        {
+          id: 'trash-tue',
+          title: 'Take out the trash',
+          category: 'Household',
+          source: 'Google Tasks',
+          cadence: 'weekly',
+          dayOfWeek: 2,
+          time: '21:00',
+          backupDayOfWeek: 3,
+          backupTime: '08:00',
+          anchorDate: '2027-01-05',
+          notes: 'Primary evening reminder on Tuesdays; paired with Wednesday morning backup reminder before leaving for work.',
+          done: false,
+          streak: 0,
+        },
+        {
+          id: 'bill-socalgas',
+          title: 'Pay SoCalGas',
+          category: 'Bills',
+          source: 'Google Tasks',
+          cadence: 'monthly',
+          dayOfMonth: 30,
+          time: '',
+          backupDayOfWeek: '',
+          backupTime: '',
+          anchorDate: '2026-12-30',
+          notes: 'Gas utility bill — due on the 30th of every month.',
+          done: false,
+          streak: 0,
+        },
+        {
+          id: 'bill-rent',
+          title: 'Pay Rent',
+          category: 'Bills',
+          source: 'Google Tasks',
+          cadence: 'monthly',
+          dayOfMonth: 1,
+          time: '',
+          backupDayOfWeek: '',
+          backupTime: '',
+          anchorDate: '2026-12-01',
+          notes: 'Monthly rent due on the 1st.',
+          done: false,
+          streak: 0,
+        },
+        {
+          id: 'bill-bestbuy',
+          title: 'Best Buy Bill',
+          category: 'Bills',
+          source: 'Google Tasks',
+          cadence: 'monthly',
+          dayOfMonth: 9,
+          time: '',
+          backupDayOfWeek: '',
+          backupTime: '',
+          anchorDate: '2026-12-09',
+          notes: 'Due on the 9th of every month.',
+          done: false,
+          streak: 0,
+        },
+        {
+          id: 'bill-car',
+          title: 'Car Payment',
+          category: 'Bills',
+          source: 'Google Tasks',
+          cadence: 'monthly',
+          dayOfMonth: 14,
+          time: '',
+          backupDayOfWeek: '',
+          backupTime: '',
+          anchorDate: '2026-12-14',
+          notes: '$684.64 due on the 14th of every month.',
+          done: false,
+          streak: 0,
+        },
+        {
+          id: 'bill-spectrum',
+          title: 'Spectrum Bill (AutoPay)',
+          category: 'Bills',
+          source: 'Google Tasks',
+          cadence: 'monthly',
+          dayOfMonth: 21,
+          time: '',
+          backupDayOfWeek: '',
+          backupTime: '',
+          anchorDate: '2026-12-21',
+          notes: 'AutoPay enabled — verify statement on the 21st.',
+          done: false,
+          streak: 0,
+        },
+        {
+          id: 'bill-ladwp',
+          title: 'LADWP Bill',
+          category: 'Bills',
+          source: 'Google Tasks',
+          cadence: 'bimonthly',
+          dayOfMonth: 19,
+          time: '',
+          backupDayOfWeek: '',
+          backupTime: '',
+          anchorDate: '2026-12-19',
+          notes: 'Bimonthly utility bill (every 2 months on the 19th).',
+          done: false,
+          streak: 0,
+        },
+        {
+          id: 'sched-gmail-unsub',
+          title: 'Compile Gmail unsubscribe report',
+          category: 'Automated Schedules',
+          source: 'Gemini Schedule',
+          cadence: 'weekly',
+          dayOfWeek: 1,
+          time: '12:00',
+          backupDayOfWeek: '',
+          backupTime: '',
+          anchorDate: '2027-01-04',
+          notes: 'Delivered directly in chat (not email). Groups retail promos, newsletters, social notifications, product updates, and unused subscriptions. Never auto-unsubscribes without confirmation.',
+          done: false,
+          streak: 0,
+        },
+        {
+          id: 'sched-trash-backup',
+          title: 'Send trash day backup reminder',
+          category: 'Automated Schedules',
+          source: 'Gemini Schedule',
+          cadence: 'weekly',
+          dayOfWeek: 3,
+          time: '08:00',
+          backupDayOfWeek: '',
+          backupTime: '',
+          anchorDate: '2026-12-30',
+          notes: 'Checks uncompleted "Take out the trash" Google Task and sends a brief morning chat reminder before leaving for work at 8:30 AM.',
+          done: false,
+          streak: 0,
+        },
+        {
+          id: 'trial-appletv',
+          title: 'Cancel Apple TV Channel free trial',
+          category: 'Trial Reminders',
+          source: 'Google Tasks',
+          cadence: 'one-off',
+          date: '2027-01-20',
+          time: '09:00',
+          backupDayOfWeek: '',
+          backupTime: '',
+          anchorDate: '2027-01-20',
+          notes: 'Cancel ($14.99/mo) at least 24 hours before first paid charge on Jan 22, 2027.',
+          done: false,
+          streak: 0,
+        },
+        {
+          id: 'trial-appleone',
+          title: 'Cancel Apple One Premier free trial',
+          category: 'Trial Reminders',
+          source: 'Google Tasks',
+          cadence: 'one-off',
+          date: '2027-01-24',
+          time: '09:00',
+          backupDayOfWeek: '',
+          backupTime: '',
+          anchorDate: '2027-01-24',
+          notes: 'Cancel ($39.95/mo) at least 24 hours before first paid charge on Jan 26, 2027.',
+          done: false,
+          streak: 0,
+        },
+        {
+          id: 'trial-target360',
+          title: 'Cancel Target Circle 360 free trial',
+          category: 'Trial Reminders',
+          source: 'Google Tasks',
+          cadence: 'one-off',
+          date: '2027-03-16',
+          time: '09:00',
+          backupDayOfWeek: '',
+          backupTime: '',
+          anchorDate: '2027-03-16',
+          notes: 'Cancel ($10.99/mo) before 3-month free trial ends (started Dec 17, 2026; est. renewal Mar 17, 2027).',
+          done: false,
+          streak: 0,
+        }
+      ];
+
+      let tasks = loadTasks();
+      let activeCategory = 'All';
+      let activeStatus = 'all';
+      let searchQuery = '';
+      let sortBy = 'category';
+      let confirmCallback = null;
+      let toastTimer = null;
+
+      function loadTasks() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) return parsed;
+          }
+        } catch (e) { /* ignore storage errors */ }
+        return JSON.parse(JSON.stringify(DEFAULT_TASKS));
+      }
+
+      function saveTasks() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+        } catch (e) { /* ignore storage errors */ }
+      }
+
+      function initTheme() {
+        let theme = 'light';
+        try {
+          const saved = localStorage.getItem(THEME_KEY);
+          if (saved === 'dark' || saved === 'light') {
+            theme = saved;
+          } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            theme = 'dark';
+          }
+        } catch (e) { /* ignore */ }
+        document.documentElement.classList.toggle('dark', theme === 'dark');
+      }
+
+      function toggleTheme() {
+        const isDark = document.documentElement.classList.toggle('dark');
+        try {
+          localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+        } catch (e) { /* ignore */ }
+        refreshIcons();
+      }
+
+      function getNowPT() {
+        try {
+          const parts = new Intl.DateTimeFormat('en-US', {
+            timeZone: 'America/Los_Angeles',
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', hour12: false
+          }).formatToParts(new Date());
+          const map = {};
+          parts.forEach(p => { map[p.type] = p.value; });
+          return {
+            year: Number(map.year),
+            month: Number(map.month),
+            day: Number(map.day),
+            hour: Number(map.hour === '24' ? 0 : map.hour),
+            minute: Number(map.minute),
+            dateObj: new Date(Number(map.year), Number(map.month) - 1, Number(map.day), Number(map.hour === '24' ? 0 : map.hour), Number(map.minute))
+          };
+        } catch (e) {
+          const d = new Date();
+          return { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate(), hour: d.getHours(), minute: d.getMinutes(), dateObj: d };
+        }
+      }
+
+      function updateHeaderDate() {
+        const now = getNowPT();
+        const el = document.getElementById('header-date');
+        if (!el) return;
+        const formatted = `${DAY_FULL[now.dateObj.getDay()]}, ${MONTH_SHORT[now.month - 1]} ${now.day}, ${now.year}`;
+        el.textContent = `${formatted} · Pacific Time`;
+      }
+
+      function parseLocalDate(str) {
+        if (!str || typeof str !== 'string') return null;
+        const m = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!m) return null;
+        return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      }
+
+      function formatTime12(timeStr) {
+        if (!timeStr) return '';
+        const [hStr, mStr] = timeStr.split(':');
+        let h = Number(hStr);
+        const m = Number(mStr || 0);
+        if (Number.isNaN(h)) return '';
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        h = h % 12 || 12;
+        return `${h}:${String(m).padStart(2, '0')} ${ampm} PT`;
+      }
+
+      function ordinal(n) {
+        const s = ['th', 'st', 'nd', 'rd'];
+        const v = n % 100;
+        return n + (s[(v - 20) % 10] || s[v] || s[0]);
+      }
+
+      function getNextDueDate(task) {
+        const now = getNowPT();
+        const today = new Date(now.year, now.month - 1, now.day);
+        const [hh, mm] = (task.time || '23:59').split(':').map(Number);
+
+        if (task.cadence === 'one-off') {
+          const d = parseLocalDate(task.date || task.anchorDate);
+          return d || today;
+        }
+
+        if (task.cadence === 'daily') {
+          const candidate = new Date(today.getFullYear(), today.getMonth(), today.getDate(), hh || 0, mm || 0);
+          if (task.time && candidate < now.dateObj) {
+            return new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+          }
+          return today;
+        }
+
+        if (task.cadence === 'weekly' || task.cadence === 'biweekly') {
+          const targetDow = Number(task.dayOfWeek ?? 0);
+          const diff = (targetDow - today.getDay() + 7) % 7;
+          let candidate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + diff);
+          if (diff === 0 && task.time) {
+            const candidateTime = new Date(today.getFullYear(), today.getMonth(), today.getDate(), hh || 0, mm || 0);
+            if (candidateTime < now.dateObj) {
+              candidate.setDate(candidate.getDate() + (task.cadence === 'biweekly' ? 14 : 7));
+            }
+          }
+          // Respect future anchorDate for newly scheduled series
+          const anchor = parseLocalDate(task.anchorDate);
+          if (anchor && anchor > candidate && task.cadence === 'weekly') {
+            return anchor;
+          }
+          if (anchor && task.cadence === 'biweekly') {
+            let cur = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
+            while (cur < today) {
+              cur.setDate(cur.getDate() + 14);
+            }
+            return cur;
+          }
+          return candidate;
+        }
+
+        if (task.cadence === 'monthly') {
+          const dom = Math.min(31, Math.max(1, Number(task.dayOfMonth || 1)));
+          const clampDay = (y, m, d) => new Date(y, m, Math.min(d, new Date(y, m + 1, 0).getDate()));
+          let candidate = clampDay(today.getFullYear(), today.getMonth(), dom);
+          if (candidate < today) {
+            candidate = clampDay(today.getFullYear(), today.getMonth() + 1, dom);
+          }
+          return candidate;
+        }
+
+        if (task.cadence === 'bimonthly') {
+          const dom = Math.min(31, Math.max(1, Number(task.dayOfMonth || 1)));
+          const clampDay = (y, m, d) => new Date(y, m, Math.min(d, new Date(y, m + 1, 0).getDate()));
+          const anchor = parseLocalDate(task.anchorDate);
+          let y = anchor ? anchor.getFullYear() : today.getFullYear();
+          let m = anchor ? anchor.getMonth() : today.getMonth();
+          let candidate = clampDay(y, m, dom);
+          while (candidate < today) {
+            m += 2;
+            candidate = clampDay(y, m, dom);
+          }
+          return candidate;
+        }
+
+        return today;
+      }
+
+      function getCountdownInfo(task) {
+        if (task.done) {
+          return { label: 'Completed', days: 9999, cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60' };
+        }
+        const now = getNowPT();
+        const today = new Date(now.year, now.month - 1, now.day);
+        const next = getNextDueDate(task);
+        const days = Math.round((next - today) / (1000 * 60 * 60 * 24));
+        const shortDate = `${DAY_NAMES[next.getDay()]}, ${MONTH_SHORT[next.getMonth()]} ${next.getDate()}`;
+
+        if (days < 0) {
+          return { label: `${Math.abs(days)}d overdue`, days, cls: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70' };
+        }
+        if (days === 0) {
+          return { label: 'Due today', days, cls: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70' };
+        }
+        if (days === 1) {
+          return { label: 'Tomorrow', days, cls: 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-800/60' };
+        }
+        if (days <= 7) {
+          return { label: `In ${days}d · ${shortDate}`, days, cls: 'bg-blue-50 text-blue-700 border-blue-200/80 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/60' };
+        }
+        return { label: `In ${days}d · ${shortDate}`, days, cls: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700' };
+      }
+
+      function formatScheduleSummary(task) {
+        const t = task.time ? ` at ${formatTime12(task.time)}` : '';
+        if (task.cadence === 'daily') return `Daily${t || ' · Any time'}`;
+        if (task.cadence === 'weekly') return `Weekly · ${DAY_FULL[Number(task.dayOfWeek ?? 0)]}${t}`;
+        if (task.cadence === 'biweekly') return `Biweekly · ${DAY_FULL[Number(task.dayOfWeek ?? 0)]}${t}`;
+        if (task.cadence === 'monthly') return `Monthly · ${ordinal(Number(task.dayOfMonth || 1))}${t}`;
+        if (task.cadence === 'bimonthly') return `Bimonthly · ${ordinal(Number(task.dayOfMonth || 1))}${t}`;
+        if (task.cadence === 'one-off') {
+          const d = parseLocalDate(task.date || task.anchorDate);
+          const dateLabel = d ? `${MONTH_SHORT[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}` : 'Scheduled date';
+          return `One-off · ${dateLabel}${t}`;
+        }
+        return 'Scheduled';
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        const text = document.getElementById('toast-text');
+        if (!toast || !text) return;
+        text.textContent = msg;
+        toast.classList.remove('hidden');
+        toast.classList.add('flex');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+          toast.classList.remove('flex');
+        }, 2600);
+      }
+
+      function openConfirm({ title, message, confirmLabel, destructive, onConfirm }) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        const okBtn = document.getElementById('confirm-ok-btn');
+        okBtn.textContent = confirmLabel || 'Confirm';
+        okBtn.className = destructive
+          ? 'px-3.5 h-8 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition-colors'
+          : 'px-3.5 h-8 rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-xs font-semibold hover:bg-slate-800 dark:hover:bg-slate-100 transition-colors';
+        const iconWrap = document.getElementById('confirm-icon-wrap');
+        iconWrap.className = destructive
+          ? 'w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0'
+          : 'w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0';
+        confirmCallback = onConfirm;
+        const modal = document.getElementById('confirm-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        refreshIcons();
+      }
+
+      function closeConfirm() {
+        const modal = document.getElementById('confirm-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        confirmCallback = null;
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      function getFilteredTasks() {
+        const q = searchQuery.trim().toLowerCase();
+        return tasks.filter(t => {
+          if (activeCategory !== 'All' && t.category !== activeCategory) return false;
+          if (activeStatus === 'pending' && t.done) return false;
+          if (activeStatus === 'done' && !t.done) return false;
+          if (q) {
+            const hay = `${t.title} ${t.category} ${t.notes || ''} ${t.source || ''} ${formatScheduleSummary(t)}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      function updateKPIs() {
+        const total = tasks.length;
+        const done = tasks.filter(t => t.done).length;
+        const pending = total - done;
+        const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+        const dueSoon = tasks.filter(t => {
+          if (t.done) return false;
+          const info = getCountdownInfo(t);
+          return info.days <= 7;
+        }).length;
+        const totalStreaks = tasks.reduce((acc, t) => acc + (Number(t.streak) || 0), 0);
+
+        document.getElementById('kpi-done-count').textContent = String(done);
+        document.getElementById('kpi-total-sub').textContent = `/ ${total} done`;
+        document.getElementById('kpi-percent').textContent = `${pct}%`;
+        document.getElementById('kpi-progress-bar').style.width = `${pct}%`;
+        document.getElementById('kpi-due-soon').textContent = String(dueSoon);
+        document.getElementById('kpi-pending').textContent = String(pending);
+        document.getElementById('kpi-streak-total').textContent = String(totalStreaks);
+      }
+
+      function renderCategoryPills() {
+        const container = document.getElementById('category-filters');
+        const presentCategories = Array.from(new Set(tasks.map(t => t.category)));
+        presentCategories.sort((a, b) => ((CATEGORY_META[a]?.order || 99) - (CATEGORY_META[b]?.order || 99)));
+        const allCats = ['All', ...presentCategories];
+
+        container.innerHTML = allCats.map(cat => {
+          const isActive = cat === activeCategory;
+          const count = cat === 'All' ? tasks.length : tasks.filter(t => t.category === cat).length;
+          const meta = CATEGORY_META[cat];
+          const activeClasses = 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white';
+          const idleClasses = 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800';
+          return `
+            <button type="button" data-cat="${escapeHtml(cat)}"
+              class="cat-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${isActive ? activeClasses : idleClasses}">
+              ${meta ? `<span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-current opacity-80' : meta.dot}"></span>` : ''}
+              <span>${escapeHtml(cat)}</span>
+              <span class="opacity-60 font-semibold">${count}</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      function renderTaskCard(task) {
+        const meta = CATEGORY_META[task.category] || {
+          icon: 'check-circle',
+          badge: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+          dot: 'bg-slate-500'
+        };
+        const countdown = getCountdownInfo(task);
+        const scheduleText = formatScheduleSummary(task);
+        const hasBackup = task.backupDayOfWeek !== '' && task.backupDayOfWeek !== undefined && task.backupDayOfWeek !== null;
+        const backupText = hasBackup
+          ? `Backup: ${DAY_NAMES[Number(task.backupDayOfWeek)]}${task.backupTime ? ' ' + formatTime12(task.backupTime) : ''}`
+          : '';
+
+        return `
+          <div class="task-row group flex items-start gap-3 sm:gap-3.5 p-3.5 sm:p-4 rounded-xl border ${task.done ? 'bg-slate-50/70 dark:bg-slate-900/40 border-slate-200/60 dark:border-slate-800/60 opacity-75' : 'bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-soft'}">
+            <!-- Completion toggle -->
+            <button type="button" data-action="toggle" data-id="${escapeHtml(task.id)}"
+              aria-label="${task.done ? 'Mark pending' : 'Mark done'}: ${escapeHtml(task.title)}"
+              class="task-check mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 ${task.done ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-slate-600 hover:border-emerald-500 dark:hover:border-emerald-400 text-transparent'}">
+              <i data-lucide="check" class="w-3.5 h-3.5 stroke-[3]"></i>
+            </button>
+
+            <!-- Content -->
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5 sm:gap-3">
+                <h3 class="text-sm font-semibold leading-snug ${task.done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-white'}">
+                  ${escapeHtml(task.title)}
+                </h3>
+
+                <div class="flex items-center gap-1.5 flex-wrap sm:justify-end shrink-0">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${countdown.cls} whitespace-nowrap">
+                    ${escapeHtml(countdown.label)}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Meta row -->
+              <div class="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <span class="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
+                  <i data-lucide="calendar-clock" class="w-3.5 h-3.5 text-slate-400"></i>
+                  ${escapeHtml(scheduleText)}
+                </span>
+
+                ${hasBackup ? `
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50/80 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/50 text-[11px] font-medium">
+                    <i data-lucide="bell-ring" class="w-3 h-3"></i>
+                    ${escapeHtml(backupText)}
+                  </span>
+                ` : ''}
+
+                ${sortBy !== 'category' ? `
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium ${meta.badge}">
+                    ${escapeHtml(task.category)}
+                  </span>
+                ` : ''}
+
+                ${task.source ? `
+                  <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[11px]">
+                    ${escapeHtml(task.source)}
+                  </span>
+                ` : ''}
+
+                ${(Number(task.streak) || 0) > 0 ? `
+                  <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 text-[11px] font-semibold">
+                    <i data-lucide="flame" class="w-3 h-3"></i>
+                    ${task.streak}
+                  </span>
+                ` : ''}
+              </div>
+
+              ${task.notes ? `
+                <p class="mt-2 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  ${escapeHtml(task.notes)}
+                </p>
+              ` : ''}
+            </div>
+
+            <!-- Actions -->
+            <div class="flex items-center gap-1 shrink-0 sm:opacity-70 sm:group-hover:opacity-100 transition-opacity">
+              <button type="button" data-action="edit" data-id="${escapeHtml(task.id)}" aria-label="Edit ${escapeHtml(task.title)}"
+                class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" data-action="delete" data-id="${escapeHtml(task.id)}" aria-label="Delete ${escapeHtml(task.title)}"
+                class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderTasks() {
+        const container = document.getElementById('tasks-container');
+        const filtered = getFilteredTasks();
+
+        if (filtered.length === 0) {
+          container.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-10 text-center">
+              <div class="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center mb-3">
+                <i data-lucide="inbox" class="w-5 h-5"></i>
+              </div>
+              <p class="text-sm font-semibold text-slate-800 dark:text-slate-200">No matching routines</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Try adjusting your filters or add a new recurring routine.</p>
+            </div>
+          `;
+          refreshIcons();
+          return;
+        }
+
+        if (sortBy === 'due') {
+          const sorted = [...filtered].sort((a, b) => getCountdownInfo(a).days - getCountdownInfo(b).days);
+          container.innerHTML = `<div class="space-y-2.5">${sorted.map(renderTaskCard).join('')}</div>`;
+          refreshIcons();
+          return;
+        }
+
+        if (sortBy === 'title') {
+          const sorted = [...filtered].sort((a, b) => a.title.localeCompare(b.title));
+          container.innerHTML = `<div class="space-y-2.5">${sorted.map(renderTaskCard).join('')}</div>`;
+          refreshIcons();
+          return;
+        }
+
+        // Default: Grouped by Category
+        const groups = {};
+        filtered.forEach(t => {
+          if (!groups[t.category]) groups[t.category] = [];
+          groups[t.category].push(t);
+        });
+        const orderedCategories = Object.keys(groups).sort(
+          (a, b) => (CATEGORY_META[a]?.order || 99) - (CATEGORY_META[b]?.order || 99)
+        );
+
+        container.innerHTML = orderedCategories.map(cat => {
+          const list = groups[cat].sort((a, b) => getCountdownInfo(a).days - getCountdownInfo(b).days);
+          const doneCount = list.filter(t => t.done).length;
+          const pct = Math.round((doneCount / list.length) * 100);
+          const meta = CATEGORY_META[cat] || { icon: 'folder', dot: 'bg-slate-500', bar: 'bg-slate-500' };
+
+          return `
+            <section class="space-y-2.5">
+              <div class="flex items-center justify-between px-1">
+                <div class="flex items-center gap-2">
+                  <span class="w-6 h-6 rounded-lg bg-slate-200/70 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 flex items-center justify-center">
+                    <i data-lucide="${meta.icon}" class="w-3.5 h-3.5"></i>
+                  </span>
+                  <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">${escapeHtml(cat)}</h2>
+                  <span class="text-xs text-slate-400 dark:text-slate-500 font-medium">${doneCount}/${list.length}</span>
+                </div>
+                <div class="w-20 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden hidden sm:block">
+                  <div class="h-full ${meta.bar} rounded-full transition-all duration-300" style="width:${pct}%"></div>
+                </div>
+              </div>
+              <div class="space-y-2.5">
+                ${list.map(renderTaskCard).join('')}
+              </div>
+            </section>
+          `;
+        }).join('');
+
+        refreshIcons();
+      }
+
+      function renderAll() {
+        updateHeaderDate();
+        updateKPIs();
+        renderCategoryPills();
+        renderTasks();
+      }
+
+      function syncCadenceFields() {
+        const cadence = document.getElementById('field-cadence').value;
+        document.getElementById('wrap-dow').classList.toggle('hidden', !(cadence === 'weekly' || cadence === 'biweekly'));
+        document.getElementById('wrap-dom').classList.toggle('hidden', !(cadence === 'monthly' || cadence === 'bimonthly'));
+        document.getElementById('wrap-date').classList.toggle('hidden', cadence !== 'one-off');
+      }
+
+      function openTaskModal(task = null) {
+        const modal = document.getElementById('task-modal');
+        const form = document.getElementById('task-form');
+        form.reset();
+
+        document.getElementById('modal-title').textContent = task ? 'Edit routine' : 'Add routine';
+        document.getElementById('modal-save-btn').textContent = task ? 'Save changes' : 'Save routine';
+        document.getElementById('field-id').value = task ? task.id : '';
+        document.getElementById('field-title').value = task ? task.title : '';
+        document.getElementById('field-category').value = task ? task.category : 'Household';
+        document.getElementById('field-cadence').value = task ? task.cadence : 'weekly';
+        document.getElementById('field-dow').value = task && task.dayOfWeek !== undefined ? String(task.dayOfWeek) : '2';
+        document.getElementById('field-dom').value = task && task.dayOfMonth ? String(task.dayOfMonth) : '1';
+        const now = getNowPT();
+        const todayStr = `${now.year}-${String(now.month).padStart(2, '0')}-${String(now.day).padStart(2, '0')}`;
+        document.getElementById('field-date').value = task && task.date ? task.date : todayStr;
+        document.getElementById('field-time').value = task && task.time ? task.time : '';
+        document.getElementById('field-backup-dow').value = task && task.backupDayOfWeek !== undefined && task.backupDayOfWeek !== null && task.backupDayOfWeek !== '' ? String(task.backupDayOfWeek) : '';
+        document.getElementById('field-backup-time').value = task && task.backupTime ? task.backupTime : '';
+        document.getElementById('field-notes').value = task && task.notes ? task.notes : '';
+
+        syncCadenceFields();
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        setTimeout(() => document.getElementById('field-title').focus(), 40);
+        refreshIcons();
+      }
+
+      function closeTaskModal() {
+        const modal = document.getElementById('task-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      // Event bindings
+      document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+      document.getElementById('add-task-btn').addEventListener('click', () => openTaskModal(null));
+      document.getElementById('modal-close-btn').addEventListener('click', closeTaskModal);
+      document.getElementById('modal-cancel-btn').addEventListener('click', closeTaskModal);
+      document.getElementById('field-cadence').addEventListener('change', syncCadenceFields);
+
+      document.getElementById('task-modal').addEventListener('click', e => {
+        if (e.target.id === 'task-modal') closeTaskModal();
+      });
+
+      document.getElementById('confirm-modal').addEventListener('click', e => {
+        if (e.target.id === 'confirm-modal') closeConfirm();
+      });
+      document.getElementById('confirm-cancel-btn').addEventListener('click', closeConfirm);
+      document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+        if (typeof confirmCallback === 'function') confirmCallback();
+        closeConfirm();
+      });
+
+      document.getElementById('task-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const id = document.getElementById('field-id').value.trim();
+        const title = document.getElementById('field-title').value.trim();
+        if (!title) return;
+
+        const cadence = document.getElementById('field-cadence').value;
+        const backupDow = document.getElementById('field-backup-dow').value;
+        const payload = {
+          title,
+          category: document.getElementById('field-category').value,
+          cadence,
+          dayOfWeek: (cadence === 'weekly' || cadence === 'biweekly') ? Number(document.getElementById('field-dow').value) : undefined,
+          dayOfMonth: (cadence === 'monthly' || cadence === 'bimonthly') ? Math.min(31, Math.max(1, Number(document.getElementById('field-dom').value || 1))) : undefined,
+          date: cadence === 'one-off' ? document.getElementById('field-date').value : undefined,
+          time: document.getElementById('field-time').value,
+          backupDayOfWeek: backupDow === '' ? '' : Number(backupDow),
+          backupTime: backupDow === '' ? '' : document.getElementById('field-backup-time').value,
+          notes: document.getElementById('field-notes').value.trim(),
+        };
+
+        if (id) {
+          const idx = tasks.findIndex(t => t.id === id);
+          if (idx !== -1) {
+            tasks[idx] = { ...tasks[idx], ...payload };
+            // Clear stale anchorDate if user changed schedule
+            if (payload.cadence === 'one-off' && payload.date) {
+              tasks[idx].anchorDate = payload.date;
+            } else if (payload.cadence === 'weekly') {
+              delete tasks[idx].anchorDate;
+            }
+            showToast(`Updated "${title}"`);
+          }
+        } else {
+          tasks.unshift({
+            id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            source: 'Custom',
+            done: false,
+            streak: 0,
+            anchorDate: payload.date || undefined,
+            ...payload
+          });
+          showToast(`Added "${title}"`);
+        }
+
+        saveTasks();
+        closeTaskModal();
+        renderAll();
+      });
+
+      document.getElementById('tasks-container').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const id = btn.dataset.id;
+        const task = tasks.find(t => t.id === id);
+        if (!task) return;
+
+        if (action === 'toggle') {
+          task.done = !task.done;
+          if (task.done) {
+            task.streak = (Number(task.streak) || 0) + 1;
+            showToast(`Checked off "${task.title}"`);
+          } else {
+            task.streak = Math.max(0, (Number(task.streak) || 0) - 1);
+            showToast(`Marked "${task.title}" pending`);
+          }
+          saveTasks();
+          renderAll();
+        } else if (action === 'edit') {
+          openTaskModal(task);
+        } else if (action === 'delete') {
+          openConfirm({
+            title: 'Delete routine?',
+            message: `Remove "${task.title}" from this local dashboard? Your original Google Task or Gemini Schedule will not be deleted.`,
+            confirmLabel: 'Delete',
+            destructive: true,
+            onConfirm: () => {
+              tasks = tasks.filter(t => t.id !== id);
+              saveTasks();
+              renderAll();
+              showToast(`Deleted "${task.title}"`);
+            }
+          });
+        }
+      });
+
+      document.getElementById('category-filters').addEventListener('click', e => {
+        const pill = e.target.closest('button[data-cat]');
+        if (!pill) return;
+        activeCategory = pill.dataset.cat;
+        renderCategoryPills();
+        renderTasks();
+      });
+
+      document.getElementById('status-filter').addEventListener('click', e => {
+        const tab = e.target.closest('button[data-status]');
+        if (!tab) return;
+        activeStatus = tab.dataset.status;
+        document.querySelectorAll('.status-tab').forEach(el => {
+          const active = el.dataset.status === activeStatus;
+          el.className = active
+            ? 'status-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+            : 'status-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+        });
+        renderTasks();
+      });
+
+      document.getElementById('search-input').addEventListener('input', e => {
+        searchQuery = e.target.value;
+        renderTasks();
+      });
+
+      document.getElementById('sort-select').addEventListener('change', e => {
+        sortBy = e.target.value;
+        renderTasks();
+      });
+
+      document.getElementById('reset-cycle-btn').addEventListener('click', () => {
+        const doneCount = tasks.filter(t => t.done).length;
+        if (doneCount === 0) {
+          showToast('All routines are already pending');
+          return;
+        }
+        openConfirm({
+          title: 'Reset cycle?',
+          message: `Mark all ${doneCount} completed routine${doneCount === 1 ? '' : 's'} as pending for a fresh week/cycle? Your streak counts will stay intact.`,
+          confirmLabel: 'Reset all undone',
+          destructive: false,
+          onConfirm: () => {
+            tasks.forEach(t => { t.done = false; });
+            saveTasks();
+            renderAll();
+            showToast('Cycle reset — all routines pending');
+          }
+        });
+      });
+
+      function handleRestoreDefaults() {
+        openConfirm({
+          title: 'Restore synced snapshot?',
+          message: 'Replace your local dashboard edits with the original snapshot of your Google Tasks and Gemini Schedules?',
+          confirmLabel: 'Restore',
+          destructive: true,
+          onConfirm: () => {
+            tasks = JSON.parse(JSON.stringify(DEFAULT_TASKS));
+            activeCategory = 'All';
+            activeStatus = 'all';
+            searchQuery = '';
+            document.getElementById('search-input').value = '';
+            saveTasks();
+            renderAll();
+            showToast('Restored original synced snapshot');
+          }
+        });
+      }
+
+      document.getElementById('restore-defaults-btn').addEventListener('click', handleRestoreDefaults);
+      document.getElementById('restore-defaults-mobile-btn').addEventListener('click', handleRestoreDefaults);
+
+      // Keyboard escape to close modals
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          closeTaskModal();
+          closeConfirm();
+        }
+      });
+
+      initTheme();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
